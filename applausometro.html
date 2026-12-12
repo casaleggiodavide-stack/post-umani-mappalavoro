@@ -2,7 +2,14 @@
 <html lang="it" style="background:#14060b">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14060b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Applausometro">
+<link rel="manifest" href="applausometro.webmanifest">
+<link rel="apple-touch-icon" href="applausometro-icon.png">
 <title>Applausometro, i 50 di Maurizio</title>
 <meta name="robots" content="noindex">
 <meta name="claude:search" content="Applausometro per la festa dei 50 anni di Maurizio: ascolta il microfono del telefono e misura quanto applaude la sala. Si sceglie per chi è l'applauso, si avvia una misura a tempo e il punteggio entra in classifica tra coriandoli e battute sul livello raggiunto. Quadrante a LED con lancetta su fondo scuro da festa, con il 50 in oro.">
@@ -13,7 +20,7 @@
 :root{color-scheme:dark;--bg:#14060b;--panel:#24101a;--deep:#0d0307;--line:#3d1d2b;--ink:#fff4ec;--muted:#c7a3b1;--pink:#ff2e63;--sun:#ffd23f}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 h1,h2,.num{font-family:Bungee,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
 button,select,input{font:inherit;font-size:16px}
 button{min-height:44px;border-radius:12px;border:0;padding:0 18px;cursor:pointer;font-weight:700;background:var(--line);color:var(--ink)}
@@ -98,7 +105,16 @@ button.big{min-height:66px;font-family:Bungee;font-weight:400;font-size:22px}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chips button{border-radius:999px;padding:0 16px;font-weight:600;font-size:15px;background:var(--deep);border:1px solid var(--line)}
 #cv{width:100%;height:120px;display:block;background:var(--deep);border-radius:12px}
+.tip{display:flex;gap:12px;align-items:center;background:var(--sun);color:var(--bg);border-radius:16px;padding:10px 10px 10px 16px;margin:0 0 14px;font-weight:600;font-size:15px}
+.tip button{flex:none;background:var(--bg);color:var(--ink)}
+body.big #settings,body.big #setBtn,body.big #pkReset,body.big #status,body.big .panel>label,body.big .board,body.big .foot,body.big .panel h2,body.big .panel .row,body.big .hint,body.big #cv{display:none!important}
+body.big .top{padding-block:10px}
+body.big .stage{grid-template-columns:minmax(0,1fr);gap:14px;padding-bottom:14px}
+body.big #g{max-width:1000px;max-height:56vh}
+body.big .read .num{font-size:clamp(80px,17vw,190px)}
+@media(orientation:landscape) and (min-width:640px){body.big .stage{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}body.big #g{max-height:52vh}body.big .read .num{font-size:clamp(60px,11vw,150px)}}
 </style>
+<div class="wrap"><p id="tip" class="tip" hidden><span>Su iPhone le barre di Safari restano. Per averlo davvero a tutto schermo tocca Condividi, poi "Aggiungi alla schermata Home", e apri l'applausometro dall'icona.</span><button id="tipX" aria-label="Chiudi il suggerimento">OK</button></p></div>
 <main class="wrap stage">
   <div class="meter">
     <svg id="g" viewBox="0 0 300 172" role="img" aria-label="Quadrante del livello degli applausi">
@@ -257,6 +273,7 @@ async function startMic() {
   $('go').disabled = false;
   $('cal').disabled = false;
   listDevices();
+  keepAwake();
   calibrate();
   if (!raf) loop();
 }
@@ -505,15 +522,41 @@ $('setBtn').addEventListener('click', () => {
   const s = $('settings'); s.hidden = !s.hidden;
   $('setBtn').setAttribute('aria-expanded', String(!s.hidden));
 });
+const docEl = document.documentElement;
+const reqFS = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+const exitFS = document.exitFullscreen || document.webkitExitFullscreen;
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const standalone = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+let tipSeen = false;
+function setBig(on) {
+  document.body.classList.toggle('big', on);
+  $('fs').textContent = on ? 'Esci da schermo intero' : 'Schermo intero';
+  if (!on) $('tip').hidden = true;
+  scrollTo(0, 0);
+  drawCurve(curveData, curveDur);
+}
 $('fs').addEventListener('click', async () => {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
-  } catch (e) { status('Lo schermo intero non è disponibile qui.'); }
+  const on = !document.body.classList.contains('big');
+  setBig(on);
+  if (on) {
+    if (reqFS) { try { await reqFS.call(docEl); } catch (e) {} }
+    if (!fsEl() && !standalone() && !tipSeen) { $('tip').hidden = false; tipSeen = true; }
+  } else if (fsEl() && exitFS) {
+    try { await exitFS.call(document); } catch (e) {}
+  }
 });
-document.addEventListener('fullscreenchange', () => {
-  $('fs').textContent = document.fullscreenElement ? 'Esci da schermo intero' : 'Schermo intero';
-});
+$('tipX').addEventListener('click', () => { $('tip').hidden = true; });
+let wasFS = false;
+const onFS = () => { const f = !!fsEl(); if (wasFS && !f) setBig(false); wasFS = f; };
+document.addEventListener('fullscreenchange', onFS);
+document.addEventListener('webkitfullscreenchange', onFS);
+
+/* schermo sempre acceso */
+let wl = null;
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && an) keepAwake(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && ctx.state === 'suspended') ctx.resume(); });
 
 renderBoard();

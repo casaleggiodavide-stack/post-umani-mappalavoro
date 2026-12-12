@@ -1,0 +1,10 @@
+{
+  "name": "Applausometro, i 50 di Maurizio",
+  "short_name": "Applausometro",
+  "start_url": "applausometro.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#14060b",
+  "theme_color": "#14060b",
+  "icons": [{"src": "applausometro-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}]
+}
