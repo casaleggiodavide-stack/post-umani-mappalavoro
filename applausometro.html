@@ -102,12 +102,10 @@ button.big{min-height:66px;font-family:Bungee;font-weight:400;font-size:22px}
 .result .who{font-weight:700;font-size:18px;overflow-wrap:anywhere}
 .result .num{font-size:52px;color:var(--sun);display:block;margin:4px 0}
 .result small{color:var(--muted);font-size:14px}
-.chips{display:flex;gap:8px;flex-wrap:wrap}
-.chips button{border-radius:999px;padding:0 16px;font-weight:600;font-size:15px;background:var(--deep);border:1px solid var(--line)}
 #cv{width:100%;height:120px;display:block;background:var(--deep);border-radius:12px}
 .tip{display:flex;gap:12px;align-items:center;background:var(--sun);color:var(--bg);border-radius:16px;padding:10px 10px 10px 16px;margin:0 0 14px;font-weight:600;font-size:15px}
 .tip button{flex:none;background:var(--bg);color:var(--ink)}
-body.big #settings,body.big #setBtn,body.big #pkReset,body.big #status,body.big .panel>label,body.big .board,body.big .foot,body.big .panel h2,body.big .panel .row,body.big .hint,body.big #cv{display:none!important}
+body.big #settings,body.big #setBtn,body.big #pkReset,body.big #status,body.big .board,body.big .foot,body.big .panel h2,body.big .panel .row,body.big .hint,body.big #cv{display:none!important}
 body.big .top{padding-block:10px}
 body.big .stage{grid-template-columns:minmax(0,1fr);gap:14px;padding-bottom:14px}
 body.big #g{max-width:1000px;max-height:56vh}
@@ -142,7 +140,6 @@ body.big .read .num{font-size:clamp(80px,17vw,190px)}
     <label>Chi riceve l'applauso
       <input id="name" maxlength="40" placeholder="Es. Il brindisi di Luca" autocomplete="off">
     </label>
-    <div class="chips" id="chips"><button type="button">Maurizio</button><button type="button">La torta</button><button type="button">Il brindisi</button><button type="button">Il discorso</button></div>
     <div class="row">
       <label>Durata
         <select id="dur">
@@ -498,7 +495,6 @@ function fxLoop() {
 }
 
 /* controlli */
-$('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('name').value = b.textContent; } });
 $('micBtn').addEventListener('click', startMic);
 $('go').addEventListener('click', startMeasure);
 $('cal').addEventListener('click', () => { if (an && !meas) calibrate(); });
