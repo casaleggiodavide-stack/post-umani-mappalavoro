@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Applausometro</title>
+<title>Applausometro, i 50 di Maurizio</title>
 <meta name="robots" content="noindex">
-<meta name="claude:search" content="Applausometro che ascolta il microfono e misura l'intensità degli applausi in tempo reale. Si attiva il microfono, si scrive il nome del concorrente e si avvia una misura a tempo; il punteggio finisce in una classifica. Quadrante a LED con lancetta su fondo scuro da palcoscenico, stile quiz televisivo.">
+<meta name="claude:search" content="Applausometro per la festa dei 50 anni di Maurizio: ascolta il microfono del telefono e misura quanto applaude la sala. Si sceglie per chi è l'applauso, si avvia una misura a tempo e il punteggio entra in classifica tra coriandoli e battute sul livello raggiunto. Quadrante a LED con lancetta su fondo scuro da festa, con il 50 in oro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -30,11 +30,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 <style>
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:18px;flex-wrap:wrap}
 .top h1{font-size:clamp(32px,6vw,52px)}
-.top h1 span{color:var(--pink)}
+.brand{display:flex;align-items:center;gap:14px}
+.badge{display:grid;place-items:center;width:clamp(64px,12vw,92px);aspect-ratio:1;border-radius:50%;background:var(--sun);color:var(--bg);font-size:clamp(28px,5.5vw,42px);box-shadow:0 0 0 6px rgba(255,210,63,.25);flex:none}
+.sub{margin:4px 0 0;color:var(--sun);font-weight:700;font-size:clamp(15px,2.4vw,18px)}
 .tools{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 <header class="wrap top">
-  <h1>Applauso<span>metro</span></h1>
+  <div class="brand"><span class="badge num">50</span><div><h1>Applausometro</h1><p class="sub">Festa per i 50 anni di Maurizio</p></div></div>
   <div class="tools">
     <button id="fs">Schermo intero</button>
     <button id="setBtn" aria-expanded="false" aria-controls="settings">Impostazioni</button>
@@ -93,6 +95,8 @@ button.big{min-height:66px;font-family:Bungee;font-weight:400;font-size:22px}
 .result .who{font-weight:700;font-size:18px;overflow-wrap:anywhere}
 .result .num{font-size:52px;color:var(--sun);display:block;margin:4px 0}
 .result small{color:var(--muted);font-size:14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{border-radius:999px;padding:0 16px;font-weight:600;font-size:15px;background:var(--deep);border:1px solid var(--line)}
 #cv{width:100%;height:120px;display:block;background:var(--deep);border-radius:12px}
 </style>
 <main class="wrap stage">
@@ -101,15 +105,17 @@ button.big{min-height:66px;font-family:Bungee;font-weight:400;font-size:22px}
       <g id="segs"></g>
       <text x="22" y="170" fill="#c7a3b1" font-size="11" font-family="Inter">0</text>
       <text x="268" y="170" fill="#c7a3b1" font-size="11" font-family="Inter">100</text>
+      <line x1="150" y1="67" x2="150" y2="79" stroke="#ffd23f" stroke-width="3"/>
+      <text x="150" y="95" text-anchor="middle" fill="#ffd23f" font-size="13" font-family="Bungee, Impact, sans-serif">50</text>
       <circle id="pkm" r="5" fill="#ffffff" cx="10" cy="160"/>
       <line id="needle" x1="150" y1="160" x2="150" y2="44"/>
       <circle cx="150" cy="160" r="10" fill="#ffd23f"/>
     </svg>
-    <div class="read"><span class="num" id="lv" aria-live="off">0</span><small>livello in tempo reale</small></div>
+    <div class="read"><span class="num" id="lv" aria-live="off">0</span><small id="verdict">livello in tempo reale</small></div>
     <div class="peakrow">Picco <b id="pk">0</b> <button id="pkReset">Azzera picco</button></div>
     <p id="status"></p>
     <div id="overlay" class="overlay">
-      <p id="ovText">L'applausometro ascolta la sala dal microfono di questo dispositivo. Nessun audio viene registrato o inviato.</p>
+      <p id="ovText">Pronti a festeggiare Maurizio? L'applausometro ascolta la sala dal microfono di questo telefono. Nessun audio viene registrato o inviato.</p>
       <button class="main" id="micBtn">Attiva microfono</button>
     </div>
     <div id="count" class="count" hidden></div>
@@ -118,8 +124,9 @@ button.big{min-height:66px;font-family:Bungee;font-weight:400;font-size:22px}
   <div class="panel">
     <h2>Nuova misura</h2>
     <label>Chi riceve l'applauso
-      <input id="name" maxlength="40" placeholder="Es. Squadra Blu" autocomplete="off">
+      <input id="name" maxlength="40" placeholder="Es. Il brindisi di Luca" autocomplete="off">
     </label>
+    <div class="chips" id="chips"><button type="button">Maurizio</button><button type="button">La torta</button><button type="button">Il brindisi</button><button type="button">Il discorso</button></div>
     <div class="row">
       <label>Durata
         <select id="dur">
@@ -160,6 +167,9 @@ button.big{min-height:66px;font-family:Bungee;font-weight:400;font-size:22px}
 #list li.first .bar i{background:var(--sun)}
 .del{padding:0;width:44px;background:transparent;color:var(--muted);font-size:22px}
 #empty{color:var(--muted)}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
+.foot{text-align:center;padding:8px 16px 56px}
+.foot p{margin:0;font-size:clamp(28px,6vw,48px);color:var(--sun)}
 #ta{width:100%;min-height:140px;margin-top:12px;background:var(--deep);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;font:14px/1.5 Inter,sans-serif}
 </style>
 <section class="wrap board">
@@ -171,20 +181,29 @@ button.big{min-height:66px;font-family:Bungee;font-weight:400;font-size:22px}
     </div>
   </div>
   <ol id="list"></ol>
-  <p id="empty">Nessuna misura ancora. Scrivi un nome, fai partire l'applauso e premi Misura applauso.</p>
+  <p id="empty">Nessun applauso ancora. Scegli per chi è, fai partire la sala e premi Misura applauso.</p>
   <textarea id="ta" hidden readonly aria-label="Risultati da copiare"></textarea>
 </section>
+
+<footer class="foot"><p class="num">Tanti auguri, Maurizio!</p></footer>
+<canvas id="fx" aria-hidden="true"></canvas>
 
 <script>
 {
 const $ = id => document.getElementById(id);
-const KEY = 'applausometro-v1';
+const KEY = 'applausometro-maurizio50';
 let st = {results: [], sens: 5, dur: 10, pre: true, dev: ''};
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) st = Object.assign(st, s); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => n.toLocaleString('it-IT', {minimumFractionDigits: 1, maximumFractionDigits: 1});
 const status = t => { $('status').textContent = t; };
+
+/* verdetti */
+const V = [[0, 'Si sente un grillo'], [15, 'Applauso timido'], [35, 'La sala si scalda'], [50, 'Quota 50 raggiunta!'], [70, 'Ovazione'], [88, 'Maurizio approva!']];
+const verdict = v => { let t = V[0][1]; for (const [k, x] of V) if (v >= k) t = x; return t; };
+const verdictEl = $('verdict');
+let lastV = '';
 
 /* quadrante */
 const N = 30, CX = 150, CY = 160, R1 = 96, R2 = 132;
@@ -297,13 +316,14 @@ function draw() {
   pkm.setAttribute('cx', q[0].toFixed(1));
   pkm.setAttribute('cy', q[1].toFixed(1));
   pkEl.textContent = Math.round(peak);
+  if (an) { const t = verdict(disp); if (t !== lastV) { verdictEl.textContent = t; lastV = t; } }
 }
 
 /* misura */
 const countEl = $('count');
 function startMeasure() {
   if (!an || meas || calib) return;
-  const name = $('name').value.trim() || ('Concorrente ' + (st.results.length + 1));
+  const name = $('name').value.trim() || ('Applauso ' + (st.results.length + 1));
   meas = {name, phase: st.pre ? 'pre' : 'run', t0: performance.now(), samples: [], dur: st.dur * 1000};
   peak = 0;
   $('go').disabled = true;
@@ -352,7 +372,9 @@ function finish() {
   showResult(r);
   renderBoard();
   drawCurve(r.curve);
-  status('Misura salvata. Pronto per la prossima.');
+  const top = ranked()[0].id === r.id && st.results.length > 1;
+  confetti((r.score >= 50 ? 220 : 70) + (top ? 120 : 0));
+  status(top ? 'Nuovo primo posto! Pronto per il prossimo applauso.' : 'Misura salvata. Pronto per il prossimo applauso.');
 }
 
 function ranked() { return [...st.results].sort((a, b) => b.score - a.score || b.peak - a.peak); }
@@ -361,7 +383,7 @@ function showResult(r) {
   const rk = ranked().findIndex(x => x.id === r.id) + 1;
   $('rWho').textContent = r.name;
   $('rScore').textContent = fmt(r.score);
-  $('rInfo').textContent = 'Picco ' + r.peak + ' · ' + rk + '° posto su ' + st.results.length;
+  $('rInfo').textContent = verdict(r.score) + ' · Picco ' + r.peak + ' · ' + rk + '° posto su ' + st.results.length;
   $('result').hidden = false;
 }
 
@@ -427,12 +449,39 @@ $('clear').addEventListener('click', () => {
 });
 
 $('copy').addEventListener('click', async () => {
-  const txt = ranked().map((x, i) => `${i + 1}. ${x.name}: ${fmt(x.score)} (picco ${x.peak})`).join('\n') || 'Nessuna misura';
+  const txt = ('Applausometro, festa dei 50 anni di Maurizio\n' + ranked().map((x, i) => `${i + 1}. ${x.name}: ${fmt(x.score)} (picco ${x.peak})`).join('\n') || 'Nessuna misura');
   try { await navigator.clipboard.writeText(txt); $('copy').textContent = 'Copiato'; setTimeout(() => { $('copy').textContent = 'Copia risultati'; }, 1800); }
   catch (e) { const t = $('ta'); t.value = txt; t.hidden = false; t.focus(); t.select(); }
 });
 
+/* coriandoli */
+const fx = $('fx');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cols = ['#ff2e63', '#ffd23f', '#ffffff', '#3ddc97', '#3ab7ff'];
+let parts = [], fxRaf = 0;
+function confetti(n) {
+  if (reduce) return;
+  const w = innerWidth, h = innerHeight;
+  for (let i = 0; i < n; i++) parts.push({x: w / 2 + (Math.random() - .5) * w * .4, y: h * .4, vx: (Math.random() - .5) * 16,
+    vy: -Math.random() * 15 - 4, r: Math.random() * 7 + 5, a: Math.random() * 6.28, va: (Math.random() - .5) * .3, c: cols[i % cols.length], life: 0});
+  if (!fxRaf) fxLoop();
+}
+function fxLoop() {
+  const d = devicePixelRatio || 1, w = innerWidth, h = innerHeight;
+  if (fx.width !== Math.round(w * d) || fx.height !== Math.round(h * d)) { fx.width = Math.round(w * d); fx.height = Math.round(h * d); }
+  const c = fx.getContext('2d');
+  c.setTransform(d, 0, 0, d, 0, 0);
+  c.clearRect(0, 0, w, h);
+  parts = parts.filter(q => q.y < h + 30 && q.life < 420);
+  for (const q of parts) {
+    q.vy += .35; q.vx *= .99; q.x += q.vx; q.y += q.vy; q.a += q.va; q.life++;
+    c.save(); c.translate(q.x, q.y); c.rotate(q.a); c.fillStyle = q.c; c.fillRect(-q.r / 2, -q.r / 4, q.r, q.r / 2); c.restore();
+  }
+  fxRaf = parts.length ? requestAnimationFrame(fxLoop) : 0;
+}
+
 /* controlli */
+$('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('name').value = b.textContent; } });
 $('micBtn').addEventListener('click', startMic);
 $('go').addEventListener('click', startMeasure);
 $('cal').addEventListener('click', () => { if (an && !meas) calibrate(); });
