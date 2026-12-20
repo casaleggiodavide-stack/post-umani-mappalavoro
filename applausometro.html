@@ -200,6 +200,10 @@ li.first .rk,li.first .sc{color:var(--sun)}
 #tMic{margin-top:14px;min-height:56px;font-size:18px}
 .cue{font-family:Bungee,Impact,sans-serif;font-size:clamp(22px,4.5vw,36px);line-height:1.1;margin:0 0 10px;min-height:1.1em}
 .cue.sing{color:#3ddc97}
+.lyr{font-size:clamp(28px,6vw,50px);font-weight:700;line-height:1.2;margin:6px 0 18px;min-height:2.4em;text-align:center}
+.lyr span{color:#8a6876}.lyr span.done{color:var(--ink)}.lyr span.now{color:var(--sun)}
+.cue.big{font-size:clamp(48px,10vw,84px)}
+#roll{width:100%;height:170px;display:block;background:var(--deep);border-radius:14px}
 .steps{list-style:none;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:0;margin:20px 0 0}
 .steps li{min-width:76px;padding:8px 10px;border-radius:12px;background:var(--deep);border:2px solid var(--line);font-size:13px;line-height:1.3;color:var(--muted)}
 .steps li b{display:block;font-family:Bungee,Impact,sans-serif;font-weight:400;font-size:20px;color:var(--ink)}
@@ -209,12 +213,10 @@ body.big .tlist{display:none}
 </style>
 <section id="tuneView" class="wrap tview" hidden>
   <div class="tuner">
-    <p id="tCue" class="cue">Premi «Inizia la sfida»</p>
-    <div class="note" id="tNote">-</div>
-    <div class="cents"><span id="cMark"></span></div>
-    <div class="clab"><span>calante</span><span>giusto</span><span>crescente</span></div>
-    <ol id="tSteps" class="steps"></ol>
-    <p id="tState">Il telefono suona 4 note. Dopo ognuna, quando compare «Canta ora», ripetila con la voce.</p>
+    <p id="tCue" class="cue">Premi «Inizia a cantare»</p>
+    <p id="lyr" class="lyr"></p>
+    <canvas id="roll" aria-label="Note della canzone e voce di chi canta"></canvas>
+    <p id="tState">Il telefono suona l'inizio della canzone, conta 3, 2, 1 e poi tocca a te.</p>
     <button class="main" id="tMic">Attiva microfono</button>
   </div>
   <div class="panel">
@@ -222,8 +224,11 @@ body.big .tlist{display:none}
     <label>Chi canta
       <input id="tName" maxlength="40" placeholder="Es. Luca" autocomplete="off">
     </label>
-    <button class="main big" id="tGo" disabled>Inizia la sfida</button>
-    <p class="hint"><b>Come funziona.</b> Il telefono suona una nota per un secondo: ascoltala in silenzio. Appena compare «Canta ora» ripeti la stessa nota con la voce (basta un «la la la» o una vocale) e tienila finché la scritta non cambia, circa 3 secondi. Si ripete per 4 note. Va bene anche un'ottava sopra o sotto. Prima di iniziare alza il volume e, su iPhone, togli il silenzioso.</p>
+    <label>Canzone
+      <select id="song"><option value="auguri">Tanti auguri a Maurizio</option><option value="martino">Fra Martino</option></select>
+    </label>
+    <button class="main big" id="tGo" disabled>Inizia a cantare</button>
+    <p class="hint"><b>Come funziona.</b> Il telefono suona l'inizio della canzone: ascolta in silenzio. Poi compare il conto alla rovescia 3, 2, 1. Al via canta tutta la strofa seguendo le parole che si accendono in giallo, a tempo. Puoi cantare anche più alto o più basso: conta la precisione tra una nota e l'altra. Prima di iniziare alza il volume e, su iPhone, togli il silenzioso.</p>
     <div id="tResult" class="result" hidden>
       <div class="who" id="tWho"></div>
       <span class="num" id="tScore"></span>
@@ -253,7 +258,7 @@ body.big .tlist{display:none}
 {
 const $ = id => document.getElementById(id);
 const KEY = 'applausometro-maurizio50';
-let st = {results: [], tunes: [], sens: 5, dur: 10, pre: true, dev: ''};
+let st = {song: 'auguri', results: [], tunes: [], sens: 5, dur: 10, pre: true, dev: ''};
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) st = Object.assign(st, s); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -324,7 +329,7 @@ async function startMic() {
   $('cal').disabled = false;
   $('tGo').disabled = false;
   $('tMic').hidden = true;
-  $('tState').textContent = 'Pronto. Scrivi chi canta e premi Inizia la sfida.';
+  $('tState').textContent = 'Pronto. Scrivi chi canta, scegli la canzone e premi Inizia a cantare.';
   listDevices();
   keepAwake();
   calibrate();
@@ -551,9 +556,7 @@ function fxLoop() {
   fxRaf = parts.length ? requestAnimationFrame(fxLoop) : 0;
 }
 
-/* intonazione */
-const NOTES = ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
-const noteName = k => NOTES[((k % 12) + 12) % 12];
+/* intonazione: karaoke */
 const fold = x => ((x % 12) + 18) % 12 - 6;
 const W = 1024, yd = new Float32Array(2048);
 function yin(x, sr) {
@@ -578,7 +581,29 @@ function yin(x, sr) {
   }
   return -1;
 }
-const okTxt = n => n === 1 ? '1 nota giusta su 4' : n + ' note giuste su 4';
+const SONGS = {
+  auguri: {title: 'Tanti auguri', beat: 0.62, intro: 1, phrases: [
+    [[55, .75, 'Tan'], [55, .25, 'ti '], [57, 1, 'au'], [55, 1, 'gu'], [60, 1, 'ri a '], [59, 2, 'te']],
+    [[55, .75, 'Tan'], [55, .25, 'ti '], [57, 1, 'au'], [55, 1, 'gu'], [62, 1, 'ri a '], [60, 2, 'te']],
+    [[55, .75, 'Tan'], [55, .25, 'ti '], [67, 1, 'au'], [64, 1, 'gu'], [60, 1, 'ri a '], [59, 1, 'Mau'], [57, 2, 'rizio']],
+    [[65, .75, 'Tan'], [65, .25, 'ti '], [64, 1, 'au'], [60, 1, 'gu'], [62, 1, 'ri a '], [60, 3, 'te!']]
+  ]},
+  martino: {title: 'Fra Martino', beat: 0.55, intro: 1, phrases: [
+    [[60, 1, 'Fra '], [62, 1, 'Mar'], [64, 1, 'ti'], [60, 1, 'no, '], [60, 1, 'cam'], [62, 1, 'pa'], [64, 1, 'na'], [60, 1, 'ro, ']],
+    [[64, 1, 'dor'], [65, 1, 'mi '], [67, 2, 'tu? '], [64, 1, 'dor'], [65, 1, 'mi '], [67, 2, 'tu?']],
+    [[67, .5, 'Suo'], [69, .5, 'na '], [67, .5, 'le '], [65, .5, 'cam'], [64, 1, 'pa'], [60, 1, 'ne, '], [67, .5, 'suo'], [69, .5, 'na '], [67, .5, 'le '], [65, .5, 'cam'], [64, 1, 'pa'], [60, 1, 'ne, ']],
+    [[60, 1, 'din '], [55, 1, 'don '], [60, 2, 'dan, '], [60, 1, 'din '], [55, 1, 'don '], [60, 2, 'dan!']]
+  ]}
+};
+for (const k in SONGS) {
+  const so = SONGS[k], B = so.beat * 1000; let t = 0;
+  so.T = [];
+  so.phrases.forEach((ph, p) => ph.forEach((n, j) => { so.T.push({m: n[0], s: t, d: n[1] * B, syl: n[2], p, j}); t += n[1] * B; }));
+  so.len = t;
+  so.introLen = so.T.filter(n => n.p < so.intro).reduce((a, n) => a + n.d, 0);
+  so.lo = Math.min(...so.T.map(n => n.m)) - 2; so.hi = Math.max(...so.T.map(n => n.m)) + 2;
+}
+const okTxt = (n, tot) => (n === 1 ? '1 nota giusta' : n + ' note giuste') + ' su ' + tot;
 function tuneVerdict(sc) {
   if (sc >= 85) return 'Intonatissimo, da talent show';
   if (sc >= 70) return 'Intonato';
@@ -586,109 +611,133 @@ function tuneVerdict(sc) {
   if (sc >= 30) return 'Un po\' stonato';
   return 'Stonato come una campana';
 }
-const PLAY = 1250, GAP = 350, SING = 3000, SKIP = 600, NSTEPS = 4;
-const tNote = $('tNote'), cMark = $('cMark'), tCue = $('tCue'), tState = $('tState');
-let smooth = null, quiet = 0;
-function playTone(m) {
-  const f = 440 * Math.pow(2, (m - 69) / 12), t = ctx.currentTime;
+const tCue = $('tCue'), tState = $('tState'), lyr = $('lyr'), roll = $('roll');
+let song = SONGS[st.song] || SONGS.auguri, lyrKey = '', liveOff = 0, lsx = 0, lsy = 0;
+function voice(f, t, d, vol) {
   const g = ctx.createGain(), o = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain();
-  o.type = 'triangle'; o.frequency.value = f;
-  o2.type = 'sine'; o2.frequency.value = f * 2; g2.gain.value = 0.3;
+  o.type = 'triangle'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2; g2.gain.value = 0.3;
   o.connect(g); o2.connect(g2); g2.connect(g); g.connect(ctx.destination);
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(0.6, t + 0.04);
-  g.gain.setValueAtTime(0.6, t + 0.95);
-  g.gain.linearRampToValueAtTime(0, t + 1.1);
-  o.start(t); o2.start(t); o.stop(t + 1.15); o2.stop(t + 1.15);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.02);
+  g.gain.setValueAtTime(vol, t + Math.max(0.03, d - 0.06)); g.gain.linearRampToValueAtTime(0, t + d);
+  o.start(t); o2.start(t); o.stop(t + d + 0.02); o2.stop(t + d + 0.02);
 }
-function makeSeq() {
-  const pool = [60, 62, 64, 65, 67, 69], out = [60];
-  while (out.length < NSTEPS) { const n = pool[Math.floor(Math.random() * pool.length)]; if (n !== out[out.length - 1]) out.push(n); }
-  return out;
+const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+function playIntro(t0) { for (const n of song.T) if (n.p < song.intro) voice(hz(n.m), t0 + n.s / 1000, n.d / 1000 * 0.9, 0.55); }
+function ticks(t0) { for (let k = 0; k < 3; k++) voice(1320, t0 + k * song.beat, 0.05, 0.4); }
+function showLyrics(p, cur) {
+  const key = p + ':' + cur;
+  if (key === lyrKey) return;
+  lyrKey = key;
+  lyr.innerHTML = song.T.filter(n => n.p === p).map(n => `<span class="${n.j < cur ? 'done' : n.j === cur ? 'now' : ''}">${n.syl}</span>`).join('');
 }
-function setMark(c, good) {
-  cMark.style.left = (50 + Math.max(-50, Math.min(50, c))).toFixed(1) + '%';
-  cMark.style.background = good ? '#3ddc97' : '#fff4ec';
+function noteAt(t, maxP) {
+  for (let i = 0; i < song.T.length; i++) { const n = song.T[i]; if (n.p <= maxP && t >= n.s && t < n.s + n.d) return n; }
+  return null;
 }
-function renderSteps() {
-  if (!tMeas) return;
-  $('tSteps').innerHTML = tMeas.seq.map((m, i) => {
-    const r = tMeas.res[i];
-    let cls = i === tMeas.i && !r ? 'now' : '', lab = i === tMeas.i && !r ? 'adesso' : 'da fare';
-    if (r) {
-      if (r.miss) { cls = 'ko'; lab = 'non sentita'; }
-      else if (Math.abs(r.err) <= 30) { cls = 'ok'; lab = 'giusta'; }
-      else { cls = 'ko'; lab = (r.err < 0 ? 'calante ' : 'crescente ') + Math.abs(Math.round(r.err)); }
+function drawRoll(t) {
+  const w = roll.clientWidth, h = roll.clientHeight, d = devicePixelRatio || 1;
+  if (!w) return;
+  if (roll.width !== Math.round(w * d)) { roll.width = Math.round(w * d); roll.height = Math.round(h * d); }
+  const c = roll.getContext('2d');
+  c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
+  const x = ms => 8 + ms / song.len * (w - 16), y = m => h - 10 - (m - song.lo) / (song.hi - song.lo) * (h - 20), bh = (h - 20) / (song.hi - song.lo);
+  for (const n of song.T) {
+    const now = t !== null && t >= n.s && t < n.s + n.d;
+    c.fillStyle = now ? '#ffd23f' : '#4a2636';
+    c.fillRect(x(n.s) + 1, y(n.m) - bh / 2, Math.max(2, x(n.s + n.d) - x(n.s) - 2), bh);
+  }
+  if (tMeas && tMeas.phase === 'sing') {
+    for (const f of tMeas.frames) {
+      const n = noteAt(f.t, 99); if (!n) continue;
+      const dv = fold(f.m - n.m - liveOff);
+      c.fillStyle = Math.abs(dv) <= 0.35 ? '#3ddc97' : '#ff2e63';
+      c.fillRect(x(f.t) - 1.5, y(n.m + Math.max(-2, Math.min(2, dv))) - 1.5, 3, 3);
     }
-    return `<li class="${cls}"><b>${noteName(m)}</b>${lab}</li>`;
-  }).join('');
+  }
+  if (t !== null) { c.fillStyle = '#ffffff'; c.fillRect(x(t), 4, 2, h - 8); }
 }
-function beginStep(i, now) {
-  Object.assign(tMeas, {i, phase: 'play', t0: now, v: []});
-  playTone(tMeas.seq[i]);
-  tCue.textContent = 'Ascolta la nota ' + (i + 1) + ' di ' + NSTEPS;
-  tCue.className = 'cue';
-  tNote.textContent = noteName(tMeas.seq[i]);
-  tState.textContent = 'Silenzio, ascolta il telefono.';
-  setMark(0, false);
-  renderSteps();
-}
+new ResizeObserver(() => drawRoll(null)).observe(roll);
+function idle() { lyrKey = ''; showLyrics(0, -1); drawRoll(null); }
 function tuneStep(now) {
-  if (!an2) return;
-  an2.getFloatTimeDomainData(tbuf);
-  const f = yin(tbuf, ctx.sampleRate);
-  const midi = f > 0 ? 69 + 12 * Math.log2(f / 440) : null;
-  if (tMeas) {
-    const el = now - tMeas.t0, target = tMeas.seq[tMeas.i];
-    if (tMeas.phase === 'play') { if (el >= PLAY + GAP) { tMeas.phase = 'sing'; tMeas.t0 = now; tCue.textContent = 'Canta ora: ' + noteName(target) + '!'; tCue.className = 'cue sing'; } return; }
-    const left = Math.max(0, Math.ceil((SING - el) / 1000));
-    tState.textContent = 'Tieni la nota ancora ' + left + ' s';
-    if (midi !== null) {
-      const c = fold(midi - target) * 100;
-      setMark(c, Math.abs(c) <= 30);
-      if (el > SKIP) tMeas.v.push(midi);
-    }
-    if (el >= SING) {
-      const v = tMeas.v.sort((a, b) => a - b);
-      tMeas.res[tMeas.i] = v.length < 15 ? {miss: true} : {err: fold(v[Math.floor(v.length / 2)] - target) * 100};
-      if (tMeas.i + 1 < NSTEPS) beginStep(tMeas.i + 1, now); else tuneFinish();
+  if (!tMeas || !an2) return;
+  const el = now - tMeas.t0;
+  if (tMeas.phase === 'intro') {
+    const n = noteAt(el, song.intro - 1);
+    if (n) showLyrics(n.p, n.j);
+    drawRoll(el < song.introLen ? el : null);
+    if (el >= song.introLen + 500) {
+      tMeas.phase = 'count'; tMeas.t0 = now;
+      ticks(ctx.currentTime + 0.05);
+      tCue.className = 'cue big'; lyrKey = ''; showLyrics(0, -1);
     }
     return;
   }
-  if (midi !== null) {
-    quiet = 0;
-    smooth = smooth === null || Math.abs(midi - smooth) > 0.5 ? midi : smooth + 0.35 * (midi - smooth);
-    const k = Math.round(smooth), c = (smooth - k) * 100;
-    tNote.textContent = noteName(k);
-    setMark(c, Math.abs(c) <= 15);
-  } else if (++quiet > 25) {
-    smooth = null; tNote.textContent = '-'; setMark(0, false);
+  if (tMeas.phase === 'count') {
+    const k = 3 - Math.floor((el - 50) / (song.beat * 1000));
+    if (k <= 0) {
+      tMeas.phase = 'sing'; tMeas.t0 = now;
+      tCue.className = 'cue sing'; tCue.textContent = 'Canta!';
+      tState.textContent = 'Segui le parole gialle, a tempo.';
+    } else tCue.textContent = Math.min(3, k);
+    return;
   }
+  an2.getFloatTimeDomainData(tbuf);
+  const f = yin(tbuf, ctx.sampleRate);
+  const n = noteAt(el, 99);
+  if (f > 0) {
+    const m = 69 + 12 * Math.log2(f / 440);
+    tMeas.frames.push({t: el, m});
+    if (n) { const a = 2 * Math.PI * (m - n.m) / 12; lsx += Math.cos(a); lsy += Math.sin(a); liveOff = Math.atan2(lsy, lsx) / (2 * Math.PI) * 12; }
+  }
+  if (n) showLyrics(n.p, n.j);
+  drawRoll(Math.min(el, song.len));
+  if (el >= song.len + 400) tuneFinish();
+}
+function evaluate(frames) {
+  let best = null;
+  for (let L = -450; L <= 450; L += 50) {
+    const meds = song.T.map(n => {
+      const a = n.s + L + 0.2 * n.d, b = n.s + n.d + L - 0.1 * n.d, v = [];
+      for (const fr of frames) if (fr.t >= a && fr.t < b) v.push(fr.m);
+      if (v.length < 4) return null;
+      v.sort((p, q) => p - q); return v[v.length >> 1];
+    });
+    let sx = 0, sy = 0;
+    meds.forEach((m, i) => { if (m === null) return; const a = 2 * Math.PI * (m - song.T[i].m) / 12; sx += Math.cos(a); sy += Math.sin(a); });
+    const off = Math.atan2(sy, sx) / (2 * Math.PI) * 12;
+    const errs = meds.map((m, i) => m === null ? null : fold(m - song.T[i].m - off) * 100);
+    const sc = errs.reduce((a, e) => a + (e === null ? 0 : Math.max(0, 100 - Math.abs(e))), 0) / errs.length;
+    if (!best || sc > best.sc) best = {sc, errs, off, good: errs.filter(e => e !== null && Math.abs(e) <= 35).length, heard: errs.filter(e => e !== null).length};
+  }
+  return best;
 }
 function startTune() {
   if (!an2 || tMeas || meas) return;
   if (ctx.state !== 'running') ctx.resume();
+  song = SONGS[$('song').value] || SONGS.auguri;
   const name = $('tName').value.trim() || ('Cantante ' + (st.tunes.length + 1));
-  tMeas = {name, seq: makeSeq(), res: [], i: 0};
-  $('tGo').disabled = true;
+  tMeas = {name, phase: 'intro', t0: performance.now() + 150, frames: []};
+  lsx = lsy = liveOff = 0;
+  playIntro(ctx.currentTime + 0.15);
+  $('tGo').disabled = true; $('song').disabled = true;
   $('tResult').hidden = true;
-  beginStep(0, performance.now());
+  tCue.className = 'cue'; tCue.textContent = 'Ascolta l\'inizio';
+  tState.textContent = 'Silenzio: il telefono suona la melodia.';
 }
 function tuneFinish() {
-  const res = tMeas.res, name = tMeas.name;
-  renderSteps();
+  const frames = tMeas.frames, name = tMeas.name;
   tMeas = null;
-  $('tGo').disabled = false;
-  tCue.textContent = 'Fine della sfida';
-  tCue.className = 'cue';
-  if (res.every(r => r.miss)) { tState.textContent = 'Non ti ho sentito cantare. Avvicinati al telefono e canta più forte, poi riprova.'; return; }
-  const ok = res.filter(r => !r.miss && Math.abs(r.err) <= 30).length;
-  const score = Math.round(res.reduce((a, r) => a + (r.miss ? 0 : Math.max(0, 100 - Math.abs(r.err))), 0) / res.length);
-  const rec = {id: Date.now(), name, score, ok, at: Date.now()};
+  $('tGo').disabled = false; $('song').disabled = false;
+  tCue.className = 'cue'; tCue.textContent = 'Fine!';
+  const r = evaluate(frames);
+  idle();
+  if (r.heard < song.T.length / 3) { tState.textContent = 'Non ti ho sentito cantare abbastanza. Avvicinati al telefono, canta più forte e riprova.'; return; }
+  const score = Math.round(r.sc), tot = song.T.length;
+  const rec = {id: Date.now(), name, score, ok: r.good, tot, song: song.title, at: Date.now()};
   st.tunes.push(rec); save();
-  $('tWho').textContent = rec.name;
-  $('tScore').textContent = rec.score;
-  $('tInfo').textContent = tuneVerdict(score) + ' · ' + okTxt(ok);
+  $('tWho').textContent = rec.name + ' · ' + song.title;
+  $('tScore').textContent = score;
+  $('tInfo').textContent = tuneVerdict(score) + ' · ' + okTxt(r.good, tot) + (Math.abs(r.off) < 0.5 ? ' · tonalità giusta' : ' · cantata in un\'altra tonalità (va bene lo stesso)');
   $('tResult').hidden = false;
   $('tName').value = '';
   tState.textContent = 'Prova salvata. Avanti il prossimo cantante.';
@@ -699,7 +748,7 @@ function renderTunes() {
   const r = [...st.tunes].sort((a, b) => b.score - a.score);
   $('tList').innerHTML = r.map((x, i) => `<li class="${i === 0 ? 'first' : ''}">
     <span class="rk">${i + 1}°</span>
-    <div class="nm">${esc(x.name)}<small>${esc(tuneVerdict(Number(x.score) || 0))}${x.ok !== undefined ? ' · ' + esc(okTxt(Number(x.ok))) : ''}</small></div>
+    <div class="nm">${esc(x.name)}<small>${esc(tuneVerdict(Number(x.score) || 0))}${x.tot ? ' · ' + esc(x.song || '') + ', ' + esc(okTxt(Number(x.ok), Number(x.tot))) : ''}</small></div>
     <span class="sc">${esc(x.score)}</span>
     <button class="del" data-id="${esc(x.id)}" aria-label="Elimina ${esc(x.name)}">×</button>
   </li>`).join('');
@@ -718,7 +767,10 @@ function setTune(on) {
   $('tuneBtn').textContent = on ? 'Applausometro' : 'Sei intonato?';
   $('tMic').hidden = !!an;
   scrollTo(0, 0);
+  if (on) idle();
 }
+$('song').value = SONGS[st.song] ? st.song : 'auguri';
+$('song').addEventListener('change', e => { st.song = e.target.value; save(); song = SONGS[st.song]; idle(); });
 $('tuneBtn').addEventListener('click', () => setTune(!tuneOn));
 $('tGo').addEventListener('click', startTune);
 $('tMic').addEventListener('click', startMic);
