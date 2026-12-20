@@ -153,7 +153,7 @@ body.big .read .num{font-size:clamp(80px,17vw,190px)}
       </label>
       <label class="chk"><input type="checkbox" id="pre"> Conto alla rovescia 3, 2, 1</label>
     </div>
-    <button class="main big" id="go" disabled>Misura applauso</button>
+    <button class="main big" id="go">Misura applauso</button>
     <p class="hint">Barra spaziatrice o Invio per partire. Il punteggio è la media del livello durante la misura, da 0 a 100.</p>
     <div id="result" class="result" hidden>
       <div class="who" id="rWho"></div>
@@ -209,7 +209,29 @@ li.first .rk,li.first .sc{color:var(--sun)}
 .steps li b{display:block;font-family:Bungee,Impact,sans-serif;font-weight:400;font-size:20px;color:var(--ink)}
 .steps li.now{border-color:var(--sun)}.steps li.ok{border-color:#3ddc97}.steps li.ko{border-color:var(--pink)}
 .tlist .sc{font-size:26px}
-body.big .tlist{display:none}
+body.big .tlist,body.big .tl,body.big .how{display:none}
+.tview{grid-template-areas:"tuner panel" "how tl";align-items:start}
+.tuner{grid-area:tuner}.tview .panel{grid-area:panel}.how{grid-area:how;margin:0}.tl{grid-area:tl}
+.tl h3{font-family:Bungee,Impact,sans-serif;font-weight:400;font-size:22px;margin:0}
+@media(max-width:820px){
+.tview{grid-template-areas:"panel" "tuner" "tl" "how";gap:16px}
+.stage{display:flex;flex-direction:column;gap:16px}
+.stage .panel{order:-1}
+.panel h2,.stage .hint,#cv{display:none}
+}
+@media(max-width:600px){
+.top{padding-block:10px;gap:10px}
+.top h1{font-size:30px}
+.badge{width:54px;font-size:22px;box-shadow:0 0 0 4px rgba(255,210,63,.25)}
+.sub{font-size:14px}
+.tools{gap:6px}
+.tools button{padding:0 12px;font-size:14px}
+.panel{padding:14px;gap:10px;border-radius:20px}
+button.big{min-height:58px;font-size:20px}
+.tuner{padding:20px 12px 16px}
+.lyr{min-height:1.3em;margin-bottom:12px}
+#roll{height:140px}
+}
 </style>
 <section id="tuneView" class="wrap tview" hidden>
   <div class="tuner">
@@ -217,23 +239,30 @@ body.big .tlist{display:none}
     <p id="lyr" class="lyr"></p>
     <canvas id="roll" aria-label="Note della canzone e voce di chi canta"></canvas>
     <p id="tState">Il telefono suona l'inizio della canzone, conta 3, 2, 1 e poi tocca a te.</p>
-    <button class="main" id="tMic">Attiva microfono</button>
   </div>
   <div class="panel">
     <h2>Sei intonato?</h2>
     <label>Chi canta
       <input id="tName" maxlength="40" placeholder="Es. Luca" autocomplete="off">
     </label>
-    <label>Canzone
-      <select id="song"><option value="auguri">Tanti auguri a Maurizio</option><option value="martino">Fra Martino</option></select>
-    </label>
-    <button class="main big" id="tGo" disabled>Inizia a cantare</button>
-    <p class="hint"><b>Come funziona.</b> Il telefono suona l'inizio della canzone: ascolta in silenzio. Poi compare il conto alla rovescia 3, 2, 1. Al via canta tutta la strofa seguendo le parole che si accendono in giallo, a tempo. Puoi cantare anche più alto o più basso: conta la precisione tra una nota e l'altra. Prima di iniziare alza il volume e, su iPhone, togli il silenzioso.</p>
+    <div class="row">
+      <label>Canzone
+        <select id="song"><option value="auguri">Tanti auguri</option><option value="martino">Fra Martino</option></select>
+      </label>
+      <label>Lingua
+        <select id="lang"><option value="it">Italiano</option><option value="en">Inglese</option></select>
+      </label>
+    </div>
+    <button class="main big" id="tGo">Inizia a cantare</button>
     <div id="tResult" class="result" hidden>
       <div class="who" id="tWho"></div>
       <span class="num" id="tScore"></span>
       <small id="tInfo"></small>
     </div>
+  </div>
+  <p class="hint how"><b>Come funziona.</b> Il telefono suona l'inizio della canzone: ascolta in silenzio. Poi compare il conto alla rovescia 3, 2, 1. Al via canta tutta la strofa seguendo le parole che si accendono in giallo, a tempo. Puoi cantare anche più alto o più basso: conta la precisione tra una nota e l'altra. Prima di iniziare alza il volume e, su iPhone, togli il silenzioso.</p>
+  <div class="tl">
+    <h3>Classifica intonazione</h3>
     <ol id="tList" class="tlist"></ol>
   </div>
 </section>
@@ -258,7 +287,7 @@ body.big .tlist{display:none}
 {
 const $ = id => document.getElementById(id);
 const KEY = 'applausometro-maurizio50';
-let st = {song: 'auguri', results: [], tunes: [], sens: 5, dur: 10, pre: true, dev: ''};
+let st = {song: 'auguri', lang: 'it', results: [], tunes: [], sens: 5, dur: 10, pre: true, dev: ''};
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) st = Object.assign(st, s); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -328,7 +357,6 @@ async function startMic() {
   $('go').disabled = false;
   $('cal').disabled = false;
   $('tGo').disabled = false;
-  $('tMic').hidden = true;
   $('tState').textContent = 'Pronto. Scrivi chi canta, scegli la canzone e premi Inizia a cantare.';
   listDevices();
   keepAwake();
@@ -371,6 +399,7 @@ function loop() {
       calib = null;
       $('floor').textContent = floorDb.toFixed(0) + ' dB';
       status('Pronto. Fai partire l\'applauso e premi Misura applauso.');
+      if (pending) { pending = false; startMeasure(); }
     }
   }
   const range = 64 - st.sens * 4;
@@ -402,6 +431,7 @@ function startMeasure() {
   const name = $('name').value.trim() || ('Applauso ' + (st.results.length + 1));
   meas = {name, phase: st.pre ? 'pre' : 'run', t0: performance.now(), samples: [], dur: st.dur * 1000};
   peak = 0;
+  if (innerWidth <= 820) document.querySelector('.meter').scrollIntoView({behavior: 'smooth', block: 'start'});
   $('go').disabled = true;
   $('result').hidden = true;
   countEl.hidden = false;
@@ -588,6 +618,18 @@ const SONGS = {
     [[55, .75, 'Tan'], [55, .25, 'ti '], [67, 1, 'au'], [64, 1, 'gu'], [60, 1, 'ri a '], [59, 1, 'Mau'], [57, 2, 'rizio']],
     [[65, .75, 'Tan'], [65, .25, 'ti '], [64, 1, 'au'], [60, 1, 'gu'], [62, 1, 'ri a '], [60, 3, 'te!']]
   ]},
+  auguri_en: {title: 'Happy Birthday', beat: 0.62, intro: 1, phrases: [
+    [[55, .75, 'Hap'], [55, .25, 'py '], [57, 1, 'birth'], [55, 1, 'day '], [60, 1, 'to '], [59, 2, 'you']],
+    [[55, .75, 'Hap'], [55, .25, 'py '], [57, 1, 'birth'], [55, 1, 'day '], [62, 1, 'to '], [60, 2, 'you']],
+    [[55, .75, 'Hap'], [55, .25, 'py '], [67, 1, 'birth'], [64, 1, 'day '], [60, 1, 'dear '], [59, 1, 'Mau'], [57, 2, 'rizio']],
+    [[65, .75, 'Hap'], [65, .25, 'py '], [64, 1, 'birth'], [60, 1, 'day '], [62, 1, 'to '], [60, 3, 'you!']]
+  ]},
+  martino_en: {title: 'Brother John', beat: 0.55, intro: 1, phrases: [
+    [[60, 1, 'Are '], [62, 1, 'you '], [64, 1, 'sleep'], [60, 1, 'ing? '], [60, 1, 'Are '], [62, 1, 'you '], [64, 1, 'sleep'], [60, 1, 'ing? ']],
+    [[64, 1, 'Bro'], [65, 1, 'ther '], [67, 2, 'John? '], [64, 1, 'Bro'], [65, 1, 'ther '], [67, 2, 'John?']],
+    [[67, .5, 'Mor'], [69, .5, 'ning '], [67, .5, 'bells '], [65, .5, 'are '], [64, 1, 'ring'], [60, 1, 'ing, '], [67, .5, 'mor'], [69, .5, 'ning '], [67, .5, 'bells '], [65, .5, 'are '], [64, 1, 'ring'], [60, 1, 'ing, ']],
+    [[60, 1, 'ding, '], [55, 1, 'dang, '], [60, 2, 'dong, '], [60, 1, 'ding, '], [55, 1, 'dang, '], [60, 2, 'dong!']]
+  ]},
   martino: {title: 'Fra Martino', beat: 0.55, intro: 1, phrases: [
     [[60, 1, 'Fra '], [62, 1, 'Mar'], [64, 1, 'ti'], [60, 1, 'no, '], [60, 1, 'cam'], [62, 1, 'pa'], [64, 1, 'na'], [60, 1, 'ro, ']],
     [[64, 1, 'dor'], [65, 1, 'mi '], [67, 2, 'tu? '], [64, 1, 'dor'], [65, 1, 'mi '], [67, 2, 'tu?']],
@@ -612,7 +654,8 @@ function tuneVerdict(sc) {
   return 'Stonato come una campana';
 }
 const tCue = $('tCue'), tState = $('tState'), lyr = $('lyr'), roll = $('roll');
-let song = SONGS[st.song] || SONGS.auguri, lyrKey = '', liveOff = 0, lsx = 0, lsy = 0;
+const songKey = () => $('song').value + ($('lang').value === 'en' ? '_en' : '');
+let song = SONGS[st.song + (st.lang === 'en' ? '_en' : '')] || SONGS.auguri, lyrKey = '', liveOff = 0, lsx = 0, lsy = 0;
 function voice(f, t, d, vol) {
   const g = ctx.createGain(), o = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain();
   o.type = 'triangle'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2; g2.gain.value = 0.3;
@@ -714,12 +757,13 @@ function evaluate(frames) {
 function startTune() {
   if (!an2 || tMeas || meas) return;
   if (ctx.state !== 'running') ctx.resume();
-  song = SONGS[$('song').value] || SONGS.auguri;
+  song = SONGS[songKey()] || SONGS.auguri;
   const name = $('tName').value.trim() || ('Cantante ' + (st.tunes.length + 1));
   tMeas = {name, phase: 'intro', t0: performance.now() + 150, frames: []};
   lsx = lsy = liveOff = 0;
   playIntro(ctx.currentTime + 0.15);
-  $('tGo').disabled = true; $('song').disabled = true;
+  $('tGo').disabled = true; $('song').disabled = true; $('lang').disabled = true;
+  if (innerWidth <= 820) document.querySelector('.tuner').scrollIntoView({behavior: 'smooth', block: 'start'});
   $('tResult').hidden = true;
   tCue.className = 'cue'; tCue.textContent = 'Ascolta l\'inizio';
   tState.textContent = 'Silenzio: il telefono suona la melodia.';
@@ -727,7 +771,7 @@ function startTune() {
 function tuneFinish() {
   const frames = tMeas.frames, name = tMeas.name;
   tMeas = null;
-  $('tGo').disabled = false; $('song').disabled = false;
+  $('tGo').disabled = false; $('song').disabled = false; $('lang').disabled = false;
   tCue.className = 'cue'; tCue.textContent = 'Fine!';
   const r = evaluate(frames);
   idle();
@@ -765,21 +809,37 @@ function setTune(on) {
   document.querySelector('main.stage').hidden = on;
   document.querySelector('.board').hidden = on;
   $('tuneBtn').textContent = on ? 'Applausometro' : 'Sei intonato?';
-  $('tMic').hidden = !!an;
   scrollTo(0, 0);
   if (on) idle();
 }
 $('song').value = SONGS[st.song] ? st.song : 'auguri';
-$('song').addEventListener('change', e => { st.song = e.target.value; save(); song = SONGS[st.song]; idle(); });
+$('lang').value = st.lang === 'en' ? 'en' : 'it';
+const onSong = () => { st.song = $('song').value; st.lang = $('lang').value; save(); song = SONGS[songKey()]; idle(); };
+$('song').addEventListener('change', onSong);
+$('lang').addEventListener('change', onSong);
 $('tuneBtn').addEventListener('click', () => setTune(!tuneOn));
-$('tGo').addEventListener('click', startTune);
-$('tMic').addEventListener('click', startMic);
+$('tGo').addEventListener('click', async () => {
+  try { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); } catch (e) {}
+  if (!an) { await startMic(); if (!an) return; }
+  startTune();
+});
 $('tName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); startTune(); } });
 renderTunes();
 
 /* controlli */
 $('micBtn').addEventListener('click', startMic);
-$('go').addEventListener('click', startMeasure);
+let pending = false;
+$('go').addEventListener('click', async () => {
+  if (!an) {
+    try { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); } catch (e) {}
+    pending = true;
+    await startMic();
+    if (!an) { pending = false; return; }
+    status('Un attimo di silenzio: misuro il rumore di fondo, poi parte la misura.');
+    return;
+  }
+  startMeasure();
+});
 $('cal').addEventListener('click', () => { if (an && !meas) calibrate(); });
 $('pkReset').addEventListener('click', () => { peak = 0; });
 $('name').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); startMeasure(); } });
